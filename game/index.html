@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KRAKEN'S LEDGER — Slash the Beast, Bank the Gold</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    font-family: Georgia, 'Times New Roman', serif; color: #f7ead2;
+    background: radial-gradient(1200px 700px at 50% -10%, #1d5f6e 0%, #0d3542 45%, #06202b 100%);
+  }
+  #sea { position: fixed; inset: 0; overflow: hidden; }
+  .wave { position: absolute; left: -10%; width: 120%; height: 90px; border-radius: 50%;
+    background: rgba(94, 200, 210, .10); animation: drift 9s ease-in-out infinite alternate; }
+  @keyframes drift { from { transform: translateX(-30px); } to { transform: translateX(30px); } }
+  #app { position: relative; height: 100vh; display: flex; flex-direction: column; padding: 10px 18px 8px; }
+
+  /* ---------- top bar ---------- */
+  #topbar { display: flex; align-items: center; gap: 14px; }
+  #logo { font-size: 30px; font-weight: 900; letter-spacing: 2px; color: #ffd76a;
+    text-shadow: 0 3px 0 #7a4a00, 0 6px 14px rgba(0,0,0,.6); white-space: nowrap; }
+  #logo small { display: block; font-size: 12px; letter-spacing: 4px; color: #bfeef2; text-shadow: none; }
+  .pill { background: rgba(3,26,34,.78); border: 2px solid #c9a24b; border-radius: 999px;
+    padding: 6px 16px; font-size: 19px; font-weight: 800; white-space: nowrap; }
+  .pill b { color: #ffd76a; font-size: 23px; }
+  .spacer { flex: 1; }
+  button { font-family: inherit; cursor: pointer; border: 2px solid #c9a24b; border-radius: 12px;
+    background: linear-gradient(#8a5a14, #6b430c); color: #ffe9b0; font-weight: 900; padding: 8px 18px; font-size: 17px; }
+  button:hover { filter: brightness(1.25); }
+  button:disabled { opacity: .45; cursor: default; filter: none; }
+
+  /* ---------- kraken arena ---------- */
+  #arena { position: relative; flex: 1; min-height: 0; }
+  #krakenWrap { position: absolute; left: 50%; top: 2px; transform: translateX(-50%); text-align: center; width: 640px; }
+  #krakenName { font-size: 27px; font-weight: 900; letter-spacing: 3px; color: #ffb3c8;
+    text-shadow: 0 3px 0 #5c1030, 0 5px 12px rgba(0,0,0,.7); }
+  #krakenName .stage { color: #ffd76a; font-size: 18px; letter-spacing: 2px; }
+  #hpbarOuter { margin: 4px auto 0; width: 600px; height: 34px; border: 3px solid #ffd76a; border-radius: 10px;
+    background: #2a0a14; overflow: hidden; position: relative; box-shadow: 0 6px 18px rgba(0,0,0,.55); }
+  #hpbar { height: 100%; width: 100%; background: linear-gradient(90deg, #ff2e63, #ff7a3c);
+    transition: width .45s cubic-bezier(.2,1.4,.4,1); }
+  #hpText { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-size: 21px; font-weight: 900; letter-spacing: 2px; text-shadow: 0 2px 3px #000; }
+  #kraken { font-size: 118px; line-height: 1.02; filter: drop-shadow(0 14px 16px rgba(0,0,0,.6));
+    animation: bob 3.2s ease-in-out infinite; display: inline-block; }
+  @keyframes bob { 0%,100% { transform: translateY(0) rotate(-1.5deg); } 50% { transform: translateY(-12px) rotate(1.5deg); } }
+  #kraken.hit { animation: shake .38s; }
+  @keyframes shake { 0%{transform:translateX(0)} 25%{transform:translateX(-16px) rotate(-4deg)}
+    55%{transform:translateX(14px) rotate(3deg)} 80%{transform:translateX(-7px)} 100%{transform:translateX(0)} }
+  #intent { display: inline-block; margin-top: 2px; background: #5c1030; border: 2px solid #ff7aa8;
+    border-radius: 999px; padding: 5px 20px; font-size: 21px; font-weight: 900; letter-spacing: 1px; }
+  #intent b { color: #ffd76a; font-size: 25px; }
+  #poisonTag { display: none; margin-left: 8px; background: #1e5c2a; border: 2px solid #7ee787;
+    border-radius: 999px; padding: 5px 14px; font-size: 18px; font-weight: 900; }
+
+  /* kraken's attack queue = opponent hand */
+  #foeHand { position: absolute; right: 6px; top: 8px; text-align: center; }
+  #foeHand h3 { font-size: 15px; letter-spacing: 3px; color: #ffb3c8; margin-bottom: 6px; }
+  .foeRow { display: flex; gap: 8px; }
+  .foeCard { width: 92px; height: 128px; border-radius: 10px; border: 3px solid #ff7aa8;
+    background: linear-gradient(160deg, #4a0f2b, #2a0a14); padding: 7px 5px; text-align: center;
+    box-shadow: 0 8px 16px rgba(0,0,0,.5); }
+  .foeCard .fi { font-size: 34px; }
+  .foeCard .fn { font-size: 14px; font-weight: 900; letter-spacing: .5px; color: #ffd6e3; }
+  .foeCard .fv { font-size: 26px; font-weight: 900; color: #ffd76a; }
+  .foeCard.next { outline: 4px solid #ffd76a; transform: translateY(-6px) scale(1.06); }
+
+  /* player status left */
+  #heroBox { position: absolute; left: 6px; top: 8px; width: 238px; background: rgba(3,26,34,.8);
+    border: 2px solid #c9a24b; border-radius: 16px; padding: 12px 14px; }
+  #heroBox h3 { font-size: 16px; letter-spacing: 3px; color: #bfeef2; }
+  #heroHp { font-size: 40px; font-weight: 900; color: #7ee787; line-height: 1.1; }
+  #heroHp small { font-size: 18px; color: #bfeef2; }
+  #heroBarOuter { height: 16px; border: 2px solid #7ee787; border-radius: 8px; overflow: hidden; background: #0a2a14; }
+  #heroBar { height: 100%; background: linear-gradient(90deg, #2ea043, #7ee787); transition: width .4s; }
+  #blockTag { margin-top: 8px; font-size: 20px; font-weight: 900; color: #9fd8ff; }
+  #energyTag { margin-top: 4px; font-size: 24px; letter-spacing: 3px; color: #ffd76a; }
+  #comboTag { margin-top: 8px; font-size: 21px; font-weight: 900; color: #ffb03c; min-height: 26px; }
+
+  #log { position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); width: 720px; text-align: center;
+    font-size: 21px; font-weight: 700; color: #eafcff; text-shadow: 0 2px 4px #000; min-height: 28px; }
+  .dmgFloat { position: absolute; font-size: 52px; font-weight: 900; color: #ffd76a; pointer-events: none;
+    text-shadow: 0 3px 0 #7a1f00, 0 6px 14px rgba(0,0,0,.7); animation: floatUp 1.05s ease-out forwards; z-index: 30; }
+  .dmgFloat.bad { color: #ff5c7a; } .dmgFloat.good { color: #7ee787; }
+  @keyframes floatUp { from { opacity: 1; transform: translateY(0) scale(1); }
+    30% { transform: translateY(-34px) scale(1.25); } to { opacity: 0; transform: translateY(-105px) scale(1); } }
+  .slashFx { position: absolute; font-size: 150px; color: #fff; pointer-events: none; z-index: 29;
+    text-shadow: 0 0 24px #ffd76a; animation: slashA .4s ease-out forwards; }
+  @keyframes slashA { from { opacity: 1; transform: rotate(-24deg) scale(.6); }
+    to { opacity: 0; transform: rotate(14deg) scale(1.5); } }
+
+  /* ---------- hand ---------- */
+  #table { display: flex; align-items: flex-end; gap: 14px; }
+  .pile { width: 104px; text-align: center; }
+  .pileCard { width: 96px; height: 134px; margin: 0 auto; border-radius: 11px; border: 3px solid #c9a24b;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    font-weight: 900; box-shadow: 0 8px 16px rgba(0,0,0,.5); }
+  .pileCard.deck { background: repeating-linear-gradient(45deg, #7a4a00 0 10px, #96600f 10px 20px); color: #ffe9b0; font-size: 34px; }
+  .pileCard.discard { background: linear-gradient(160deg, #3d3d4d, #22222e); color: #cfd6e4; font-size: 30px; }
+  .pile span { display: block; margin-top: 5px; font-size: 15px; font-weight: 800; letter-spacing: 1px; color: #bfeef2; }
+  #hand { flex: 1; display: flex; justify-content: center; gap: 12px; min-height: 228px; align-items: flex-end; }
+  .card { width: 158px; height: 222px; border-radius: 14px; border: 4px solid #2b2b2b; padding: 9px 10px;
+    position: relative; cursor: pointer; transition: transform .16s, box-shadow .16s, filter .16s;
+    box-shadow: 0 12px 22px rgba(0,0,0,.55); text-align: center; }
+  .card .cost { position: absolute; top: -14px; left: -14px; width: 46px; height: 46px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #ffe9a0, #e8a812); border: 3px solid #7a4a00;
+    font-size: 27px; font-weight: 900; color: #4a2c00; display: flex; align-items: center; justify-content: center; z-index: 2; }
+  .card .key { position: absolute; top: 6px; right: 9px; font-size: 14px; font-weight: 900; opacity: .65; }
+  .card .icon { font-size: 62px; line-height: 1.15; }
+  .card .name { font-size: 21px; font-weight: 900; letter-spacing: .5px; line-height: 1.05; }
+  .card .big { font-size: 44px; font-weight: 900; line-height: 1.05; }
+  .card .desc { font-size: 15.5px; font-weight: 700; line-height: 1.18; }
+  .card.atk { background: linear-gradient(165deg, #fff3d6, #ffc98a); color: #5c2400; }
+  .card.def { background: linear-gradient(165deg, #dff3ff, #8ec9ee); color: #0b3552; }
+  .card.heal { background: linear-gradient(165deg, #e6ffe9, #93dd9e); color: #0d4420; }
+  .card.venom { background: linear-gradient(165deg, #f3e2ff, #c39bf0); color: #38105c; }
+  .card.surge { background: linear-gradient(165deg, #fffbd6, #ffe45c); color: #5c4a00; }
+  .card.playable { outline: 4px solid #7ee787; outline-offset: 2px; }
+  .card.playable:hover, .card.playable.sel { transform: translateY(-26px) scale(1.05); z-index: 5;
+    box-shadow: 0 22px 34px rgba(0,0,0,.65); }
+  .card.unplayable { filter: grayscale(.75) brightness(.72); cursor: not-allowed; }
+  .card.playing { animation: playFly .42s ease-in forwards; }
+  @keyframes playFly { to { transform: translateY(-240px) scale(.55) rotate(9deg); opacity: 0; } }
+  #endTurn { font-size: 24px; padding: 20px 26px; border-radius: 16px; align-self: center;
+    background: linear-gradient(#c0392b, #8e2418); color: #fff; border-color: #ffd76a; }
+
+  /* ---------- overlays ---------- */
+  .overlay { position: fixed; inset: 0; display: none; align-items: flex-start; justify-content: center;
+    padding-top: 64px; background: rgba(2,18,24,.45); z-index: 50; }
+  .overlay.show { display: flex; }
+  .panel { text-align: center; background: rgba(4,32,42,.92); border: 4px solid #ffd76a; border-radius: 26px;
+    padding: 18px 40px; box-shadow: 0 30px 70px rgba(0,0,0,.7); max-width: 820px; }
+  .panel h1 { font-size: 56px; font-weight: 900; letter-spacing: 3px; color: #ffd76a;
+    text-shadow: 0 4px 0 #7a4a00, 0 8px 22px rgba(0,0,0,.7); line-height: 1.02; }
+  .panel h2 { font-size: 27px; color: #bfeef2; letter-spacing: 2px; margin: 8px 0 4px; }
+  .panel p { font-size: 21px; line-height: 1.45; margin: 10px 0; }
+  .panel .bigBtn { font-size: 32px; padding: 16px 52px; border-radius: 18px; margin-top: 14px;
+    background: linear-gradient(#2ea043, #1e7a30); color: #fff; border-color: #7ee787; }
+  .rules { display: flex; gap: 14px; justify-content: center; margin-top: 14px; }
+  .rule { background: rgba(255,255,255,.08); border: 2px solid #c9a24b; border-radius: 14px;
+    padding: 10px 16px; font-size: 18px; font-weight: 700; width: 232px; }
+  .rule b { color: #ffd76a; display: block; font-size: 21px; }
+  #helpPanel .panel { text-align: left; }
+  #helpPanel p { font-size: 20px; }
+  kbd { background: #123; border: 1px solid #c9a24b; border-radius: 5px; padding: 0 7px; font-family: inherit; }
+</style>
+</head>
+<body>
+<div id="sea">
+  <div class="wave" style="top:52%"></div><div class="wave" style="top:66%;animation-delay:-3s"></div>
+  <div class="wave" style="top:80%;animation-delay:-6s"></div>
+</div>
+<div id="app">
+  <div id="topbar">
+    <div id="logo">KRAKEN'S LEDGER<small>SLASH THE BEAST · BANK THE GOLD</small></div>
+    <div class="pill">🪙 GOLD <b id="gold">0</b></div>
+    <div class="pill">⭐ SCORE <b id="score">0</b></div>
+    <div class="pill">⚔ BEAST <b id="stage">1 / 3</b></div>
+    <div class="pill">🔁 TURN <b id="turn">1</b></div>
+    <div class="spacer"></div>
+    <button id="helpBtn">? HELP</button>
+    <button id="restartBtn">↻ RESTART</button>
+  </div>
+
+  <div id="arena">
+    <div id="heroBox">
+      <h3>🧭 CAPTAIN — YOU</h3>
+      <div id="heroHp">70 <small>/ 70 HP</small></div>
+      <div id="heroBarOuter"><div id="heroBar" style="width:100%"></div></div>
+      <div id="blockTag">🛡 BLOCK 0</div>
+      <div id="energyTag">⚡⚡⚡</div>
+      <div id="comboTag"></div>
+    </div>
+
+    <div id="krakenWrap">
+      <div id="krakenName">🐙 <span id="kName">YOUNG KRAKEN</span> <span class="stage" id="kStage">BEAST 1 OF 3</span></div>
+      <div id="hpbarOuter"><div id="hpbar"></div><div id="hpText">85 / 85 HP</div></div>
+      <div id="kraken">🐙</div><br>
+      <div id="intent">NEXT: <b>TENTACLE SLAM 12</b></div><span id="poisonTag">☠ POISON 0</span>
+    </div>
+
+    <div id="foeHand">
+      <h3>KRAKEN'S ATTACKS</h3>
+      <div class="foeRow" id="foeRow"></div>
+    </div>
+
+    <div id="log">Play cards to slash the kraken. Watch its NEXT attack!</div>
+  </div>
+
+  <div id="table">
+    <div class="pile"><div class="pileCard deck">🂠<div id="deckN" style="font-size:26px">19</div></div><span>YOUR DECK</span></div>
+    <div id="hand"></div>
+    <button id="endTurn">END<br>TURN ⏎</button>
+    <div class="pile"><div class="pileCard discard">♻<div id="discN" style="font-size:26px">0</div></div><span>DISCARD</span></div>
+  </div>
+</div>
+
+<div class="overlay show" id="titleOv">
+  <div class="panel">
+    <h1>KRAKEN'S LEDGER</h1>
+    <h2>🃏 A CARD DUEL AGAINST THREE SEA BEASTS 🐙</h2>
+    <p>Your hand is dealt below. <b style="color:#ffd76a">Slash the kraken's health bar</b> with attack
+       cards, block its telegraphed tentacle slams, and chain cards in one turn to raise your
+       <b style="color:#ffb03c">COMBO multiplier</b>. Kill all 3 beasts, bank their gold — or sink.</p>
+    <div class="rules">
+      <div class="rule"><b>⚡ 3 ENERGY</b>Each turn. Cards cost 0–2. Green outline = playable.</div>
+      <div class="rule"><b>🔥 COMBO ×</b>Every card this turn adds +25% damage to the next.</div>
+      <div class="rule"><b>👁 READ INTENT</b>The kraken shows its NEXT attack. Block it or bleed.</div>
+    </div>
+    <button class="bigBtn" id="playBtn">▶ SET SAIL — PLAY</button>
+    <p style="font-size:16px;opacity:.85">Mouse: click a card · Keys <kbd>1</kbd>–<kbd>5</kbd> play · <kbd>Enter</kbd> end turn · <kbd>H</kbd> help · <kbd>R</kbd> restart</p>
+  </div>
+</div>
+
+<div class="overlay" id="endOv">
+  <div class="panel">
+    <h1 id="endTitle">🏆 VICTORY!</h1>
+    <h2 id="endSub">All three beasts slain. The ledger is yours.</h2>
+    <p id="endStats"></p>
+    <button class="bigBtn" id="againBtn">↻ PLAY AGAIN</button>
+  </div>
+</div>
+
+<div class="overlay" id="helpOv">
+  <div class="panel" style="max-width:760px">
+    <h1 style="font-size:46px">HOW TO PLAY</h1>
+    <p>⚔ <b>Attack cards</b> slash the kraken's HP bar. 🛡 <b>Block</b> absorbs its next slam.
+       ♥ <b>Mend</b> heals you. ☠ <b>Venom</b> poisons it every turn. ⚡ <b>Surge</b> is free energy + a draw.</p>
+    <p>🔥 <b>Combo:</b> the 2nd card you play in a turn deals +25% damage, the 3rd +50%, and so on —
+       play cheap cards first, then your biggest slash last!</p>
+    <p>👁 The kraken's <b>NEXT</b> attack and its attack queue (top right) are always face-up.
+       After you end your turn it strikes, then you draw back up to 5 cards.</p>
+    <p>🐙 Slay beast 1 and 2 to face a bigger one (you heal 24 between beasts and earn a stronger card).
+       Slay beast 3 to win. If your HP hits 0, the sea keeps your gold.</p>
+    <p>Keys: <kbd>1</kbd>–<kbd>5</kbd> play a card, <kbd>Enter</kbd>/<kbd>Space</kbd> end turn,
+       <kbd>H</kbd> help, <kbd>R</kbd> restart. Or just click.</p>
+    <button class="bigBtn" id="helpClose">CLOSE</button>
+  </div>
+</div>
+<div id="testResult" style="display:none"></div>
+
+<script>
+'use strict';
+/* ================= KRAKEN'S LEDGER =================
+   A boss-duel card game: slash three escalating sea beasts with a
+   combo-multiplied hand while reading their telegraphed attacks. */
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+let seed = parseInt(params.get('seed') || '7', 10) || 7;
+function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+const CARDS = {
+  slash:  { name:'CUTLASS SLASH', icon:'⚔️', cls:'atk',   cost:1, dmg:9,  desc:'Slash the beast' },
+  heavy:  { name:'HARPOON SHOT',  icon:'🔱', cls:'atk',   cost:2, dmg:19, desc:'A huge piercing hit' },
+  cannon: { name:'CANNON BLAST',  icon:'💣', cls:'atk',   cost:2, dmg:15, desc:'Blast + draw 1 card', draw:1 },
+  block:  { name:'OAK SHIELD',    icon:'🛡️', cls:'def',   cost:1, blk:13, desc:'Block the next slam' },
+  wall:   { name:'IRON BULWARK',  icon:'🧱', cls:'def',   cost:2, blk:22, desc:'A wall of iron' },
+  mend:   { name:'RUM & BANDAGE', icon:'♥️', cls:'heal',  cost:1, heal:14, desc:'Patch yourself up' },
+  venom:  { name:'VENOM DART',    icon:'☠️', cls:'venom', cost:1, psn:5,  desc:'Poison ticks each turn' },
+  surge:  { name:'TAILWIND',      icon:'⚡', cls:'surge', cost:0, gain:1, draw:1, desc:'+1 energy, draw 1' },
+  krakenBane:{ name:'KRAKENBANE', icon:'🌟', cls:'atk',   cost:2, dmg:30, desc:'The beast-slayer' },
+};
+function starterDeck() {
+  return shuffle(['slash','slash','slash','slash','heavy','heavy','cannon','cannon',
+    'block','block','block','wall','mend','mend','venom','venom','surge','surge','slash','block']);
+}
+const BEASTS = [
+  { name:'YOUNG KRAKEN',   hp:85,  icon:'🐙', gold:120, queue:[['TENTACLE SLAM',11],['INK SPRAY',6],['TENTACLE SLAM',13],['ROAR',0],['TENTACLE SLAM',15]] },
+  { name:'ANCIENT KRAKEN', hp:140, icon:'🦑', gold:260, queue:[['TENTACLE SLAM',15],['CRUSHING GRIP',19],['INK SPRAY',9],['TENTACLE SLAM',18],['ROAR',0],['CRUSHING GRIP',22]] },
+  { name:'ABYSSAL LEVIATHAN', hp:195, icon:'🐉', gold:500, queue:[['TENTACLE SLAM',19],['CRUSHING GRIP',24],['ABYSS BITE',27],['INK SPRAY',12],['ROAR',0],['ABYSS BITE',30]] },
+];
+
+let S;
+function newGame() {
+  S = { heroHp:70, heroMax:70, block:0, energy:3, beast:0, beastHp:BEASTS[0].hp, poison:0,
+        deck:starterDeck(), hand:[], discard:[], queueIdx:0, strength:0, combo:0,
+        gold:0, score:0, turn:1, over:false, started:false, busy:false, dmgDealt:0, cardsPlayed:0 };
+  draw(5);
+}
+function draw(n) {
+  for (let i = 0; i < n; i++) {
+    if (!S.deck.length) { S.deck = shuffle(S.discard); S.discard = []; }
+    if (S.deck.length && S.hand.length < 7) S.hand.push(S.deck.pop());
+  }
+}
+function intent() {
+  const q = BEASTS[S.beast].queue;
+  const [name, base] = q[S.queueIdx % q.length];
+  return { name, dmg: base ? base + S.strength : 0 };
+}
+function comboMult() { return 1 + 0.25 * S.combo; }
+
+/* ---------- rendering ---------- */
+function log(msg) { $('log').innerHTML = msg; }
+function floatText(txt, cls, xPct) {
+  const el = document.createElement('div');
+  el.className = 'dmgFloat ' + (cls || ''); el.textContent = txt;
+  el.style.left = (xPct || 50) + '%'; el.style.top = '34%';
+  $('arena').appendChild(el); setTimeout(() => el.remove(), 1100);
+}
+function slashFx() {
+  const el = document.createElement('div');
+  el.className = 'slashFx'; el.textContent = '╱';
+  el.style.left = '46%'; el.style.top = '16%';
+  $('arena').appendChild(el); setTimeout(() => el.remove(), 420);
+  const k = $('kraken'); k.classList.remove('hit'); void k.offsetWidth; k.classList.add('hit');
+}
+function cardHtml(key, i) {
+  const c = CARDS[key];
+  const playable = S.started && !S.over && !S.busy && c.cost <= S.energy;
+  const big = c.dmg ? '⚔ ' + Math.round(c.dmg * comboMult()) : c.blk ? '🛡 ' + c.blk
+    : c.heal ? '♥ ' + c.heal : c.psn ? '☠ ' + c.psn + '/turn' : '⚡ +1';
+  return `<div class="card ${c.cls} ${playable ? 'playable' : 'unplayable'}" data-i="${i}" title="Play ${c.name}">
+    <div class="cost">${c.cost}</div><div class="key">[${i + 1}]</div>
+    <div class="icon">${c.icon}</div><div class="name">${c.name}</div>
+    <div class="big" ${c.psn ? 'style="font-size:34px"' : ''}>${big}</div><div class="desc">${c.desc}</div></div>`;
+}
+function render() {
+  const b = BEASTS[S.beast];
+  $('gold').textContent = S.gold; $('score').textContent = S.score;
+  $('stage').textContent = (S.beast + 1) + ' / 3'; $('turn').textContent = S.turn;
+  $('kName').textContent = b.name; $('kStage').textContent = 'BEAST ' + (S.beast + 1) + ' OF 3';
+  $('kraken').textContent = b.icon;
+  $('hpbar').style.width = Math.max(0, 100 * S.beastHp / b.hp) + '%';
+  $('hpText').textContent = Math.max(0, S.beastHp) + ' / ' + b.hp + ' HP';
+  const it = intent();
+  $('intent').innerHTML = it.dmg ? `NEXT: <b>${it.name} ${it.dmg}</b>` : `NEXT: <b>${it.name} — it grows stronger!</b>`;
+  $('poisonTag').style.display = S.poison ? 'inline-block' : 'none';
+  $('poisonTag').textContent = '☠ POISON ' + S.poison + '/turn';
+  // opponent hand: next 3 queued attacks, face up
+  $('foeRow').innerHTML = [0, 1, 2].map(k => {
+    const [n, base] = b.queue[(S.queueIdx + k) % b.queue.length];
+    const icon = n.includes('ROAR') ? '📣' : n.includes('INK') ? '🖤' : n.includes('BITE') ? '🦷' : '🐙';
+    return `<div class="foeCard ${k === 0 ? 'next' : ''}"><div class="fi">${icon}</div>
+      <div class="fn">${n}</div><div class="fv">${base ? base + S.strength : '+STR'}</div></div>`;
+  }).join('');
+  $('heroHp').innerHTML = Math.max(0, S.heroHp) + ' <small>/ ' + S.heroMax + ' HP</small>';
+  $('heroBar').style.width = Math.max(0, 100 * S.heroHp / S.heroMax) + '%';
+  $('blockTag').textContent = '🛡 BLOCK ' + S.block;
+  $('energyTag').textContent = '⚡'.repeat(Math.max(0, S.energy)) + '☆'.repeat(Math.max(0, 3 - S.energy)) ;
+  $('comboTag').textContent = S.combo ? '🔥 COMBO ×' + comboMult().toFixed(2) + ' DAMAGE' : '';
+  $('deckN').textContent = S.deck.length; $('discN').textContent = S.discard.length;
+  $('hand').innerHTML = S.hand.map(cardHtml).join('');
+  document.querySelectorAll('.card').forEach(el =>
+    el.addEventListener('click', () => playCard(+el.dataset.i, el)));
+  $('endTurn').disabled = !S.started || S.over || S.busy;
+}
+
+/* ---------- play ---------- */
+function playCard(i, el) {
+  if (!S.started || S.over || S.busy) return;
+  const key = S.hand[i]; if (!key) return;
+  const c = CARDS[key];
+  if (c.cost > S.energy) { log('⚡ Not enough energy for <b>' + c.name + '</b> — end your turn or play a cheaper card.'); return; }
+  S.busy = true;
+  if (el) el.classList.add('playing');
+  setTimeout(() => {
+    S.hand.splice(i, 1); S.discard.push(key);
+    S.energy -= c.cost; S.cardsPlayed++;
+    if (c.dmg) {
+      const dealt = Math.round(c.dmg * comboMult());
+      S.beastHp -= dealt; S.dmgDealt += dealt; S.score += dealt * 10;
+      slashFx(); floatText('-' + dealt, '', 52);
+      log(`${c.icon} <b>${c.name}</b> slashes for <b>${dealt}</b>${S.combo ? ' (combo ×' + comboMult().toFixed(2) + ')' : ''}!`);
+    }
+    if (c.blk) { S.block += c.blk; floatText('🛡 +' + c.blk, 'good', 24); log(`🛡 <b>${c.name}</b>: +${c.blk} block. The slam will bounce off.`); }
+    if (c.heal) { const h = Math.min(c.heal, S.heroMax - S.heroHp); S.heroHp += h; floatText('♥ +' + h, 'good', 24); log(`♥ <b>${c.name}</b>: healed ${h} HP.`); }
+    if (c.psn) { S.poison += c.psn; floatText('☠ +' + c.psn, 'good', 58); log(`☠ <b>${c.name}</b>: the beast is poisoned for ${S.poison} a turn.`); }
+    if (c.gain) { S.energy += c.gain; log(`⚡ <b>${c.name}</b>: +1 energy, draw 1. Keep the combo rolling!`); }
+    if (c.draw) draw(c.draw);
+    S.combo++;
+    S.busy = false;
+    if (S.beastHp <= 0) return beastSlain();
+    render();
+  }, el ? 300 : 0);
+}
+function beastSlain() {
+  const b = BEASTS[S.beast];
+  S.gold += b.gold; S.score += b.gold;
+  floatText('🪙 +' + b.gold + ' GOLD', 'good', 46);
+  if (S.beast === 2) return endGame(true);
+  S.beast++; S.beastHp = BEASTS[S.beast].hp; S.poison = 0; S.strength = 0; S.queueIdx = 0;
+  S.heroHp = Math.min(S.heroMax, S.heroHp + 24);
+  S.discard.push(S.beast === 1 ? 'krakenBane' : 'heavy');
+  log(`🏆 <b>${b.name} SLAIN!</b> +${b.gold} gold, healed 24, a stronger card joins your deck. <b>${BEASTS[S.beast].name}</b> rises!`);
+  render();
+}
+function endTurn() {
+  if (!S.started || S.over || S.busy) return;
+  S.busy = true; render();
+  setTimeout(() => {
+    if (S.poison) {
+      S.beastHp -= S.poison; S.dmgDealt += S.poison; S.score += S.poison * 10;
+      floatText('☠ -' + S.poison, '', 58);
+      if (S.beastHp <= 0) { S.busy = false; return beastSlain(); }
+    }
+    const it = intent();
+    if (it.dmg) {
+      const absorbed = Math.min(S.block, it.dmg), taken = it.dmg - absorbed;
+      S.block -= absorbed; S.heroHp -= taken;
+      floatText(taken ? '-' + taken + ' HP' : 'BLOCKED!', taken ? 'bad' : 'good', 22);
+      log(taken ? `🐙 <b>${it.name}</b> hits you for <b>${taken}</b>${absorbed ? ' (' + absorbed + ' blocked)' : ''}!`
+                : `🛡 <b>${it.name}</b> fully blocked — not a scratch!`);
+    } else {
+      S.strength += 3;
+      log('📣 The beast <b>ROARS</b> — its attacks grow +3 stronger. Kill it fast!');
+    }
+    S.queueIdx++; S.block = 0; S.combo = 0; S.energy = 3; S.turn++;
+    S.discard.push(...S.hand); S.hand = []; draw(5);
+    S.busy = false;
+    if (S.heroHp <= 0) return endGame(false);
+    render();
+  }, 450);
+}
+function endGame(won) {
+  S.over = true; S.score += won ? 1000 + S.heroHp * 20 : 0;
+  $('endTitle').textContent = won ? '🏆 VICTORY!' : '💀 THE SEA WINS';
+  $('endSub').textContent = won ? 'All three beasts slain. The ledger — and the gold — are yours.'
+    : BEASTS[S.beast].name + ' drags your ship under. The gold stays in the deep.';
+  $('endStats').innerHTML = `🪙 Gold banked: <b>${S.gold}</b> &nbsp; ⭐ Final score: <b>${S.score}</b><br>` +
+    `⚔ Damage dealt: <b>${S.dmgDealt}</b> &nbsp; 🃏 Cards played: <b>${S.cardsPlayed}</b> &nbsp; 🔁 Turns: <b>${S.turn}</b>`;
+  render();
+  setTimeout(() => $('endOv').classList.add('show'), 500);
+}
+function start() {
+  newGame(); S.started = true;
+  $('titleOv').classList.remove('show'); $('endOv').classList.remove('show');
+  log('⚔ Your move, Captain. Slash the <b>' + BEASTS[0].name + '</b> — but mind its NEXT attack!');
+  render();
+}
+
+/* ---------- controls ---------- */
+$('playBtn').addEventListener('click', start);
+$('againBtn').addEventListener('click', start);
+$('restartBtn').addEventListener('click', start);
+$('endTurn').addEventListener('click', endTurn);
+$('helpBtn').addEventListener('click', () => $('helpOv').classList.add('show'));
+$('helpClose').addEventListener('click', () => $('helpOv').classList.remove('show'));
+document.addEventListener('keydown', e => {
+  if (e.key >= '1' && e.key <= '7') playCard(+e.key - 1, document.querySelectorAll('.card')[+e.key - 1]);
+  else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); S.started && !S.over ? endTurn() : start(); }
+  else if (e.key === 'h' || e.key === 'H') $('helpOv').classList.toggle('show');
+  else if (e.key === 'r' || e.key === 'R') start();
+});
+
+/* ---------- boot + screenshot / test states ---------- */
+window.__errors = [];
+window.addEventListener('error', e => window.__errors.push(String(e.message)));
+newGame(); render();
+const shot = params.get('shot');
+if (shot === 'play') {
+  start();
+  // a real mid-duel moment: two cards already chained, beast bloodied, combo live
+  S.beastHp = 47; S.heroHp = 44; S.gold = 0; S.score = 430; S.turn = 4; S.poison = 5;
+  S.hand = ['heavy', 'slash', 'block', 'venom', 'surge']; S.energy = 2; S.combo = 2; S.block = 11;
+  S.queueIdx = 2; S.discard = ['slash', 'block', 'mend']; S.deck = starterDeck().slice(0, 12);
+  log('🔥 Combo ×1.50 — play <b>HARPOON SHOT</b> now for a 29-damage slash!');
+  render(); floatText('-19', '', 52); slashFx();
+} else if (shot === 'win' || shot === 'lose') {
+  start();
+  if (shot === 'win') { S.beast = 2; S.beastHp = 0; S.gold = 880; S.dmgDealt = 455; S.cardsPlayed = 31; S.turn = 14; S.heroHp = 27; S.score = 5400; log('🏆 The ABYSSAL LEVIATHAN sinks beneath the waves!'); endGame(true); }
+  else { S.beast = 1; S.beastHp = 96; S.gold = 120; S.dmgDealt = 204; S.cardsPlayed = 22; S.turn = 11; S.heroHp = 0; S.score = 2100; log('💀 CRUSHING GRIP drags your ship under…'); endGame(false); }
+  $('endOv').classList.add('show');
+} else if (params.get('test')) {
+  // headless full-game check: greedy auto-play to a real win, then a passive run to a real loss
+  const mode = params.get('test');
+  start();
+  const iv = setInterval(() => {
+    if (S.over) {
+      clearInterval(iv);
+      $('testResult').textContent = JSON.stringify({ mode, over: true, heroHp: S.heroHp, beast: S.beast,
+        gold: S.gold, score: S.score, turn: S.turn, errors: window.__errors });
+      document.title = 'TEST-DONE';
+      return;
+    }
+    if (S.busy) return;
+    if (mode === 'lose') { endTurn(); return; }
+    const it = intent();
+    let pick = -1, best = -1;
+    S.hand.forEach((k, i) => {
+      const c = CARDS[k]; if (c.cost > S.energy) return;
+      let v = (c.dmg || 0) * comboMult() + (c.psn || 0) * 3 + (c.gain || 0) * 12 + (c.draw || 0) * 4;
+      if (c.blk) v = S.block < it.dmg ? c.blk * 1.6 : 1;
+      if (c.heal) v = S.heroHp < 45 ? c.heal * 1.8 : 0.5;
+      if (c.cost === 0) v += 20; // free cards first: build the combo
+      if (v > best) { best = v; pick = i; }
+    });
+    if (pick >= 0 && best > 0) playCard(pick, null); else endTurn();
+  }, 60);
+}
+window.__game = () => S;
+</script>
+</body>
+</html>
